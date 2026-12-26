@@ -6,8 +6,11 @@
 # To use instead of KeepaFetcher, change one line in main.py:
 #   from core.fetcher.fake_fetcher import FakeFetcher as Fetcher
  
+import logging
 import random
 from typing import Dict, List
+
+logger = logging.getLogger(__name__)
 
 # --- Data pools for combinatorial generation ---
  
@@ -78,7 +81,7 @@ class FakeFetcher:
         Returns 10000 fictional products with realistic price and review data.
         """
         products = [self._generate_product() for _ in range(NUM_PRODUCTS)]
-        print(f"FakeFetcher: generated {len(products)} fake products.")
+        logger.info("Generated %s fake products.", len(products))
         return products
  
     def _generate_product(self) -> Dict:
