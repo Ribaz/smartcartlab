@@ -56,12 +56,15 @@ PRODUCT_TYPES = [
     "Zaino Laptop 15 pollici", "Sedia Ergonomica", "Monitor Arm",
 ]
  
+# Same names as KeepaFetcher.TARGET_CATEGORIES, so fake runs cover the real categories.
+# Copied rather than imported: importing keepa_fetcher would require the keepa package.
+# Repeated entries weight the random choice.
 CATEGORIES = [
-    "Informatica", "Informatica", "Informatica",       # peso maggiore
+    "Informatica", "Informatica", "Informatica",
     "Elettronica", "Elettronica", "Elettronica",
     "Casa e cucina", "Casa e cucina",
-    "Sport", "Salute", "Fai da te",
-    "Giochi e giocattoli", "Ufficio",
+    "Sport e attività all'aperto",
+    "Giochi e giocattoli",
 ]
  
 NUM_PRODUCTS = 10000
