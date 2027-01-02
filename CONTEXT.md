@@ -85,6 +85,7 @@ smartcartlab/
 ├── dashboard_auth/                 # login shared by both dashboards
 ├── social_dashboard/               # review UI, port 8000
 ├── tasks_dashboard/                # queue, cron, logs UI, port 8001
+├── tests/                          # pytest suite, no network and no real data
 ├── CONTEXT.md
 ├── DEVELOPMENT.md
 ├── README.md

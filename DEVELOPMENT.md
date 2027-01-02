@@ -103,6 +103,15 @@ long string literals.
 
 Local AI assistant folders (`.cursor/`, `.claude/`, and similar) are gitignored.
 
+## Tests
+
+Run `pytest` before opening a pull request. Tests live in `tests/`, one file per
+module. They must not reach the network or the real databases: `tests/conftest.py`
+enforces both.
+
+`tests/test_pillar_scorer.py` simulates whole days with `FakeFetcher`. When you change
+a weight or a threshold, it tells whether a fake discount starts to pass.
+
 ## Commits
 
 One logical change per commit.
