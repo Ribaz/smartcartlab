@@ -1,132 +1,307 @@
 # core/fetcher/fake_fetcher.py
 # Fake data fetcher for development and testing purposes.
-# Generates realistic but completely fictional product data.
+# Returns the same product format as KeepaFetcher, with fictional products.
 # No API keys or internet connection required.
+#
+# Every price comes from a generated one-year history, so the current price, the
+# averages, and the history always agree. Each history follows a scenario that the
+# scorer must tell apart (see SCENARIOS).
 #
 # To use instead of KeepaFetcher, change one line in main.py:
 #   from core.fetcher.fake_fetcher import FakeFetcher as Fetcher
- 
+
 import logging
 import random
+from datetime import UTC, datetime, timedelta
 from typing import Dict, List
 
 logger = logging.getLogger(__name__)
 
-# --- Data pools for combinatorial generation ---
- 
-BRANDS = [
-    "Samsung", "Sony", "Philips", "Bosch", "LG", "Xiaomi", "Apple", "Huawei",
-    "Logitech", "Razer", "Corsair", "Kingston", "WD", "Seagate", "Asus", "Acer",
-    "Dell", "HP", "Lenovo", "Microsoft", "Garmin", "Polar", "Fitbit", "Withings",
-    "Oral-B", "Braun", "De'Longhi", "Tefal", "Rowenta", "Electrolux", "Whirlpool",
-    "Dyson", "iRobot", "Neato", "Dremel", "Black+Decker", "Makita", "DeWalt",
-    "Bose", "JBL", "Sennheiser", "Jabra", "Anker", "Belkin", "TP-Link", "Netgear",
-    "Nintendo", "Lego", "Hasbro", "Mattel", "GoPro", "DJI", "Canon", "Nikon",
-    "Fellowes", "Leitz", "Moleskine", "Targus", "Hama", "Trust", "Crucial",
-    "Thermaltake", "Noctua", "be quiet!", "Seasonic", "EVGA", "MSI", "Gigabyte",
-]
- 
-PRODUCT_TYPES = [
-    # Informatica
-    "Mouse Wireless", "Tastiera Meccanica", "SSD 1TB", "SSD 2TB", "RAM 16GB DDR5",
-    "RAM 32GB DDR5", "Hard Disk 2TB", "Hard Disk 4TB", "Router Wi-Fi 6", "Switch 8 Porte",
-    "Hub USB-C", "Monitor 27 pollici", "Monitor 32 pollici", "Webcam 4K", "Microfono USB",
-    "Scheda Video RTX 4060", "Processore i7", "Dissipatore CPU", "Alimentatore 750W",
-    "Case ATX", "Stampante Laser", "Stampante Inkjet", "Scanner A4", "UPS 1500VA",
-    # Elettronica
-    "Cuffie Wireless", "Cuffie In-Ear", "Soundbar", "Altoparlante Bluetooth",
-    "Smartwatch", "Fitness Tracker", "Tablet 10 pollici", "E-Reader",
-    "Videocamera d'azione", "Drone", "Fotocamera Mirrorless", "Obiettivo 50mm",
-    "TV 55 pollici OLED", "TV 65 pollici QLED", "Proiettore Full HD",
-    "Campanello Smart", "Telecamera Sicurezza", "Lampadine Smart Kit",
-    "Assistente Vocale", "Caricatore Wireless", "Power Bank 20000mAh",
-    # Casa e cucina
-    "Friggitrice ad Aria", "Macchina Caffè Capsule", "Robot Aspirapolvere",
-    "Bistecchiera Elettrica", "Multicooker", "Frullatore Immersione",
-    "Macchina Pane", "Tostapane", "Bollitore Elettrico", "Lavastoviglie",
-    "Lavatrice 8kg", "Asciugatrice", "Ferro da Stiro Verticale",
-    "Purificatore Aria", "Deumidificatore", "Termoventilatore",
-    # Sport e salute
-    "Bilancia Smart", "Misuratore Pressione", "Spazzolino Elettrico",
-    "Idropulsore Dentale", "Kettlebell 16kg", "Tappeto Yoga",
-    "Fascia Cardio", "Pistola Massaggio", "Scarpe Running",
-    # Fai da te
-    "Trapano a Percussione", "Avvitatore 18V", "Smerigliatrice",
-    "Levigatrice Orbitale", "Sega Circolare", "Multitool Oscillante",
-    # Giochi e ufficio
-    "Set Lego Technic", "Set Lego Icons", "Gioco da Tavolo",
-    "Console Portatile", "Controller Wireless", "Distruggidocumenti",
-    "Zaino Laptop 15 pollici", "Sedia Ergonomica", "Monitor Arm",
-]
- 
-# Same names as KeepaFetcher.TARGET_CATEGORIES, so fake runs cover the real categories.
-# Copied rather than imported: importing keepa_fetcher would require the keepa package.
-# Repeated entries weight the random choice.
-CATEGORIES = [
-    "Informatica", "Informatica", "Informatica",
-    "Elettronica", "Elettronica", "Elettronica",
-    "Casa e cucina", "Casa e cucina",
-    "Sport e attività all'aperto",
-    "Giochi e giocattoli",
-]
- 
-NUM_PRODUCTS = 10000
- 
- 
+# Same amount KeepaFetcher loads: see DETAILS_PER_CATEGORY there. Copied rather than
+# imported, because importing keepa_fetcher would require the keepa package.
+PRODUCTS_PER_CATEGORY = 50
+HISTORY_DAYS = 365
+
+# Share of products with a piece of data missing, as it happens with real sources
+MISSING_DATA_RATE = 0.05
+OUT_OF_STOCK_RATE = 0.10
+
+# Scenario name -> how often it appears
+SCENARIOS = {
+    "stable": 30,         # steady price, no real discount
+    "fake_discount": 20,  # raised weeks ago, now back to the usual price
+    "slow_decline": 20,   # a little cheaper every few weeks, no sudden drop
+    "yo_yo": 15,          # keeps jumping between a high and a low price
+    "real_deal": 15,      # steady for a year, then a sudden drop
+}
+
+# Values Amazon shows as "bought in past month". Most products do not have one.
+MONTHLY_SOLD_STEPS = (50, 100, 200, 300, 500, 1000, 2000, 5000)
+
+# Root category (same names as KeepaFetcher.TARGET_CATEGORIES)
+#   -> subcategory -> (brands, {product type: (lowest, highest usual price)})
+CATALOG = {
+    "Elettronica": {
+        "Cuffie e audio": (
+            ["Sony", "Bose", "JBL", "Sennheiser", "Jabra"],
+            {"Cuffie Wireless": (50, 380), "Cuffie In-Ear": (20, 250),
+             "Soundbar": (90, 700), "Altoparlante Bluetooth": (25, 250)},
+        ),
+        "TV e video": (
+            ["Samsung", "LG", "Sony", "Philips"],
+            {"TV 55 pollici OLED": (900, 1900), "TV 65 pollici QLED": (700, 2200),
+             "Proiettore Full HD": (200, 900)},
+        ),
+        "Dispositivi indossabili": (
+            ["Garmin", "Fitbit", "Xiaomi", "Huawei"],
+            {"Smartwatch": (60, 450), "Fitness Tracker": (25, 150)},
+        ),
+        "Accessori": (
+            ["Anker", "Belkin", "Hama"],
+            {"Power Bank 20000mAh": (20, 70), "Caricatore Wireless": (12, 60)},
+        ),
+    },
+    "Informatica": {
+        "Archiviazione e memoria": (
+            ["Samsung", "Crucial", "Kingston", "WD", "Seagate"],
+            {"SSD 1TB": (60, 140), "SSD 2TB": (110, 250), "Hard Disk 4TB": (80, 150),
+             "RAM 32GB DDR5": (80, 180)},
+        ),
+        "Periferiche": (
+            ["Logitech", "Razer", "Corsair", "Trust"],
+            {"Mouse Wireless": (12, 120), "Tastiera Meccanica": (40, 200),
+             "Webcam 4K": (60, 220), "Hub USB-C": (20, 80)},
+        ),
+        "Monitor": (
+            ["Dell", "LG", "Asus", "Acer"],
+            {"Monitor 27 pollici": (130, 500), "Monitor 32 pollici": (200, 800)},
+        ),
+        "Reti": (
+            ["TP-Link", "Netgear", "Asus"],
+            {"Router Wi-Fi 6": (50, 280), "Switch 8 Porte": (18, 90)},
+        ),
+    },
+    "Casa e cucina": {
+        "Piccoli elettrodomestici": (
+            ["Philips", "De'Longhi", "Tefal", "Rowenta"],
+            {"Friggitrice ad Aria": (60, 250), "Macchina Caffè Capsule": (50, 200),
+             "Bollitore Elettrico": (20, 70), "Tostapane": (20, 90)},
+        ),
+        "Pulizia della casa": (
+            ["iRobot", "Dyson", "Xiaomi", "Rowenta"],
+            {"Robot Aspirapolvere": (150, 900), "Scopa Elettrica": (100, 650)},
+        ),
+        "Grandi elettrodomestici": (
+            ["Bosch", "Whirlpool", "Electrolux", "Samsung"],
+            {"Lavatrice 8kg": (350, 900), "Frigorifero Americano": (1100, 4000),
+             "Asciugatrice": (400, 1100)},
+        ),
+    },
+    "Giochi e giocattoli": {
+        "Costruzioni": (
+            ["Lego"],
+            {"Set Technic": (20, 400), "Set Icons": (50, 350), "Set City": (10, 120)},
+        ),
+        "Giochi da tavolo": (
+            ["Hasbro", "Mattel", "Ravensburger"],
+            {"Gioco da Tavolo": (15, 60), "Puzzle 1000 Pezzi": (10, 25)},
+        ),
+    },
+    "Sport e attività all'aperto": {
+        "Fitness": (
+            ["Domyos", "Gorilla Sports", "Amazon Basics"],
+            {"Kettlebell 16kg": (25, 70), "Tappeto Yoga": (10, 50),
+             "Panca Regolabile": (60, 250)},
+        ),
+        "Corsa": (
+            ["Adidas", "Asics", "Nike", "Brooks"],
+            {"Scarpe Running": (50, 180), "Giacca Running": (30, 120)},
+        ),
+    },
+}
+
+
 class FakeFetcher:
- 
+
+    def __init__(self, seed: int | None = None):
+        """With a seed, the same products are generated on every run."""
+        self.random = random.Random(seed)
+
     def fetch(self) -> List[Dict]:
-        """
-        Generate a list of fake products that mimics the output of KeepaFetcher.
-        Returns 10000 fictional products with realistic price and review data.
-        """
-        products = [self._generate_product() for _ in range(NUM_PRODUCTS)]
+        """Generate fake products for every category, as KeepaFetcher returns them."""
+        categories = [name for name in CATALOG for _ in range(PRODUCTS_PER_CATEGORY)]
+        numbers = self.random.sample(range(1_000_000), len(categories))
+        products = []
+
+        for category, number in zip(categories, numbers):
+            scenario = self.random.choices(
+                list(SCENARIOS), weights=list(SCENARIOS.values())
+            )[0]
+            product = self.generate_product(category, scenario, number)
+            self._drop_some_data(product)
+            products.append(product)
+
         logger.info("Generated %s fake products.", len(products))
         return products
- 
-    def _generate_product(self) -> Dict:
-        """Generate a single fake product with realistic price and review data."""
-        brand = random.choice(BRANDS)
-        product_type = random.choice(PRODUCT_TYPES)
-        category = random.choice(CATEGORIES)
- 
-        # Generate realistic price history
-        base_price  = round(random.uniform(10.0, 800.0), 2)
-        avg_1y      = round(base_price * random.uniform(0.85, 1.5), 2)
-        avg_90d     = round(avg_1y * random.uniform(0.80, 1.20), 2)
- 
-        # Current price: sometimes a real deal, sometimes not
-        current_price = round(avg_90d * random.uniform(0.4, 1.10), 2)
- 
-        # Reviews: realistic distribution — most products have decent reviews
-        review_score = round(random.choices(
-            [random.uniform(1.0, 2.9),   # bad
-             random.uniform(3.0, 3.9),   # mediocre
-             random.uniform(4.0, 4.4),   # good
-             random.uniform(4.5, 5.0)],  # excellent
-            weights=[5, 15, 45, 35]
-        )[0], 1)
-        review_count = int(random.choices(
-            [random.randint(1, 49),       # few reviews
-             random.randint(50, 500),     # decent
-             random.randint(501, 5000),   # popular
-             random.randint(5001, 50000)],# bestseller
-            weights=[20, 40, 30, 10]
-        )[0])
- 
-        asin = f"B{random.randint(10000000, 99999999):08d}"
- 
+
+    def generate_product(self, category: str, scenario: str, number: int = 0) -> Dict:
+        """Generate one complete product whose price follows the given scenario."""
+        subcategory, (brands, types) = self.random.choice(list(CATALOG[category].items()))
+        product_type, price_range = self.random.choice(list(types.items()))
+
+        now = datetime.now(UTC).replace(second=0, microsecond=0)
+        history = self._generate_history(scenario, self.random.uniform(*price_range), now)
+        review_count = self._generate_review_count()
+        sales_rank = max(1, round(500_000 / review_count * self.random.uniform(0.3, 3)))
+
+        # "FAKE" keeps the 10 characters of an ASIN without matching a real product.
+        asin = f"FAKE{number:06d}"
+
         return {
             "asin":          asin,
-            "title":         f"{brand} {product_type}",
+            "title":         f"{self.random.choice(brands)} {product_type}",
             "category":      category,
-            "current_price": current_price,
-            "avg_price_90d": avg_90d,
-            "avg_price_1y":  avg_1y,
-            "review_score":  review_score,
+            "subcategory":   subcategory,
+            "current_price": history[-1][1],
+            "avg_price_90d": _time_weighted_average(history, 90, now),
+            "avg_price_1y":  _time_weighted_average(history, HISTORY_DAYS, now),
+            "price_history": history,
+            "review_score":  self._generate_review_score(),
             "review_count":  review_count,
+            "sales_rank":    sales_rank,
+            "monthly_sold":  self._generate_monthly_sold(sales_rank),
             "image_url":     None,
             "product_link":  f"https://www.amazon.it/dp/{asin}",
             "final_score":   None,
         }
- 
+
+    # --- Price history ---
+
+    def _generate_history(self, scenario: str, price: float, now: datetime) -> List[tuple]:
+        """
+        Return one year of (UTC datetime, price) changes, oldest first.
+
+        Like the deals Keepa returns, the last change is less than one day old.
+        """
+        last = self.random.uniform(0.05, 1)  # days ago
+
+        if scenario == "stable":
+            changes = self._steady(price, HISTORY_DAYS, last)
+            changes.append((last, price * self.random.uniform(0.96, 0.99)))
+
+        elif scenario == "fake_discount":
+            raised = self.random.uniform(30, 60)
+            changes = self._steady(price, HISTORY_DAYS, raised)
+            changes += self._steady(price * self.random.uniform(1.25, 1.5), raised, last)
+            changes.append((last, price * self.random.uniform(0.97, 1.03)))
+
+        elif scenario == "slow_decline":
+            total_drop = self.random.uniform(0.25, 0.45)
+            days = [HISTORY_DAYS]
+            while days[-1] > last + 25:
+                days.append(days[-1] - self.random.uniform(10, 25))
+            days.append(last)
+            changes = [(day, price * (1 - total_drop * (1 - day / HISTORY_DAYS))) for day in days]
+
+        elif scenario == "yo_yo":
+            low = price * self.random.uniform(0.7, 0.85)
+            changes = [(last, low)]
+            while changes[0][0] < HISTORY_DAYS:  # built backwards, ending on the low price
+                day = min(changes[0][0] + self.random.uniform(3, 10), HISTORY_DAYS)
+                changes.insert(0, (day, price if changes[0][1] == low else low))
+
+        elif scenario == "real_deal":
+            changes = self._steady(price, HISTORY_DAYS, last)
+            changes.append((last, price * self.random.uniform(0.55, 0.8)))
+
+        else:
+            raise ValueError(f"Unknown scenario: {scenario}")
+
+        if self.random.random() < OUT_OF_STOCK_RATE:
+            self._add_out_of_stock(changes)
+
+        history: List[tuple] = []
+        for day, value in changes:
+            value = None if value is None else _retail_price(value)
+            if not history or value != history[-1][1]:  # keep only actual changes
+                history.append((now - timedelta(days=day), value))
+
+        latest = now - timedelta(days=last)
+        if history[-1][0] != latest:  # rounding can hide the last change
+            history.append((latest, round(history[-1][1] - 0.10, 2)))
+        return history
+
+    def _steady(self, price: float, start: float, end: float) -> List[tuple]:
+        """Return small price changes, within 2%, between two moments in days ago."""
+        changes = [(start, price)]
+        day = start - self.random.uniform(15, 60)
+        while day > end:
+            changes.append((day, price * self.random.uniform(0.98, 1.02)))
+            day -= self.random.uniform(15, 60)
+        return changes
+
+    def _add_out_of_stock(self, changes: List[tuple]) -> None:
+        """Make the product unavailable for a few days between two price changes."""
+        index = self.random.randrange(len(changes) - 1)
+        day, price = changes[index]
+        gap = day - changes[index + 1][0]
+        out = day - gap / 3
+        changes[index + 1:index + 1] = [(out, None), (out - min(gap / 3, 10), price)]
+
+    # --- Reviews and sales ---
+
+    def _generate_review_score(self) -> float:
+        low, high = self.random.choices(
+            [(1.0, 2.9), (3.0, 3.7), (3.8, 4.4), (4.5, 5.0)], weights=[5, 15, 45, 35]
+        )[0]
+        return round(self.random.uniform(low, high), 1)
+
+    def _generate_review_count(self) -> int:
+        low, high = self.random.choices(
+            [(1, 49), (50, 500), (501, 5000), (5001, 50000)], weights=[20, 40, 30, 10]
+        )[0]
+        return self.random.randint(low, high)
+
+    def _generate_monthly_sold(self, sales_rank: int) -> int | None:
+        """Best sellers usually show a number, the others do not."""
+        if self.random.random() > (0.8 if sales_rank < 1000 else 0.1):
+            return None
+        half = len(MONTHLY_SOLD_STEPS) // 2
+        return self.random.choice(
+            MONTHLY_SOLD_STEPS[half:] if sales_rank < 200 else MONTHLY_SOLD_STEPS[:half]
+        )
+
+    # --- Missing data ---
+
+    def _drop_some_data(self, product: Dict) -> None:
+        """Remove some values from a few products: the scorer must cope with it."""
+        if self.random.random() > MISSING_DATA_RATE:
+            return
+        for key in self.random.choice(
+            [
+                ("review_score", "review_count"),
+                ("price_history", "avg_price_90d", "avg_price_1y"),
+                ("sales_rank", "monthly_sold"),
+            ]
+        ):
+            product[key] = None
+
+
+def _retail_price(value: float) -> float:
+    """Round to a shop price, such as 49.99 or 50.49."""
+    return round(round(value, 1) - 0.01, 2)
+
+
+def _time_weighted_average(history: List[tuple], days: int, now: datetime) -> float | None:
+    """Average the price over the last days, ignoring the time out of stock."""
+    start = now - timedelta(days=days)
+    ends = [moment for moment, _ in history[1:]] + [now]
+    total = weight = 0.0
+
+    for (moment, price), end in zip(history, ends):
+        seconds = (end - max(moment, start)).total_seconds()
+        if price is not None and seconds > 0:
+            total += price * seconds
+            weight += seconds
+
+    return round(total / weight, 2) if weight else None

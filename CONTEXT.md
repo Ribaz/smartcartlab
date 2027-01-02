@@ -178,22 +178,30 @@ without deals.
 
 Every fetcher returns a list of dicts with these keys. A value the source cannot
 provide is `None`, never `0`: the scorer works with the data it has.
-`KeepaFetcher` is the reference. `FakeFetcher` does not fill the keys marked * yet.
+`KeepaFetcher` is the reference.
 
 | Key | Type | Description |
 |---|---|---|
 | asin, title | str | product id and name |
 | category | str | root category, e.g. `Elettronica` |
-| subcategory * | str | most specific category |
+| subcategory | str | most specific category |
 | current_price | float | price now, in euros |
 | avg_price_90d, avg_price_1y | float | averages over 90 and 365 days |
-| price_history * | list | one year of `(UTC datetime, price)` changes, oldest first. Each price holds until the next one. `None` price: not for sale |
+| price_history | list | one year of `(UTC datetime, price)` changes, oldest first. Each price holds until the next one. `None` price: not for sale |
 | review_score | float | stars, 0 to 5 |
 | review_count | int | number of reviews |
-| sales_rank * | int | rank in the main category, lower sells more |
-| monthly_sold * | int | units bought in the past month, when Amazon shows it |
+| sales_rank | int | rank in the main category, lower sells more |
+| monthly_sold | int | units bought in the past month, when Amazon shows it |
 | image_url, product_link | str | URLs |
 | final_score | float | `None` until the scorer fills it |
+
+`price_history` stays in memory and is not saved: Keepa sends it again with every
+request, and the scorer needs it only while it runs.
+
+`FakeFetcher` returns 50 products per category. Each price follows one of five
+scenarios the scorer must tell apart: `stable`, `fake_discount`, `slow_decline`,
+`yo_yo`, `real_deal`. About 5% of the products have data missing. Its ASINs start
+with `FAKE`. `FakeFetcher(seed=1)` generates the same products on every run.
 
 ### Scoring — 5 pillars
 
