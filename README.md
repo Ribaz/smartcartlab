@@ -49,9 +49,9 @@ one post per day, only when there is something genuinely worth buying.
 
 🟡 In development.
 
-The deal run uses fake products. Price history, offer stability, and popularity
-scoring are still placeholders, and each Telegram deal message carries a test
-disclaimer. The social pipeline is wired through ingest, queue, generate, review,
+The deal run uses fake products, and each Telegram deal message carries a test
+disclaimer. The scoring algorithm is complete but still to be checked on real
+prices. The social pipeline is wired through ingest, queue, generate, review,
 schedule, and publish.
 
 ## Setup

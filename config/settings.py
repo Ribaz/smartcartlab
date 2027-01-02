@@ -28,6 +28,7 @@ _load_env_file(BASE_DIR / ".env")
 # --- Scorer thresholds ---
 MIN_REVIEW_SCORE = 3.8        # minimum average star rating
 MIN_REVIEW_COUNT = 50         # minimum number of reviews
+MIN_FINAL_SCORE = 0.6         # below this, no deal is posted
 
 # --- Database ---
 DB_PATH = os.getenv("DB_PATH", "data/smartcartlab.db")
