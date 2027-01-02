@@ -1,0 +1,7 @@
+# Smart Cart Lab — development dependencies
+# Install with: pip install -r requirements-dev.txt
+
+-r requirements.txt
+pytest     # Test runner
+httpx2     # Used by the FastAPI test client
+ruff       # Linter, configured in pyproject.toml

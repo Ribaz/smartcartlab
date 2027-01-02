@@ -92,6 +92,16 @@ The social dashboard listens on port 8000. The task dashboard listens on port 80
 Both ask for the `DASHBOARD_USER` and `DASHBOARD_PASSWORD` set in `.env`, and deny
 access when no password is set. Keep them on your local network: they use plain HTTP.
 
+## Tests
+
+```text
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests use temporary databases, ignore the credentials in `.env`, and make no
+network requests, so they never publish anything.
+
 ## Follow the project
 
 - 📱 Telegram: [Smart Cart Lab](https://t.me/smartcartlab)
