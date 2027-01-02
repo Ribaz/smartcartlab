@@ -159,7 +159,7 @@ marks it `FAILED`, and the enqueue jobs queue the missing work again.
 2. `Fetcher.fetch()` — `FakeFetcher` unless the import is changed
 3. `PillarScorer.score()` on each product, in memory
 4. `save_products()`
-5. `pick_best()` — requires `review_score >= 4.0`, `review_count >= 50`, and `final_score > 0`. Otherwise no deal.
+5. `pick_best()` — requires `review_score >= 3.8`, `review_count >= 50`, and `final_score > 0`. Otherwise no deal.
 6. `TelegramPublisher.publish()`. `WordPressPublisher` exists and is commented out of the publisher list. It is not called.
 
 `TelegramPublisher` asks Ollama for an Italian channel message and appends a
