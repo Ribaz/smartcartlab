@@ -34,9 +34,6 @@ DB_PATH = os.getenv("DB_PATH", "data/smartcartlab.db")
 TASK_DB_PATH  = os.getenv("TASK_DB_PATH", "data/taskmanager.db")
 SOCIAL_DB_PATH = os.getenv("SOCIAL_DB_PATH", "data/socialmanager.db")
 
-# --- Schedule ---
-PUBLISH_HOUR = 8              # hour to publish the daily pick (24h format)
-
 # --- Credentials (read from .env) ---
 KEEPA_API_KEY          = os.getenv("KEEPA_API_KEY")
 TELEGRAM_BOT_TOKEN     = os.getenv("TELEGRAM_BOT_TOKEN")

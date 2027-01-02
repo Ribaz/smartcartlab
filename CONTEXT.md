@@ -176,8 +176,6 @@ Weights in `core/scorer/pillar_scorer.py`. Thresholds in `config/settings.py`.
 | 4 stability | 20% | Placeholder. Returns `0.5` until flash deals are detected. |
 | 5 popularity | 20% | Placeholder. Returns `0.5` until category or sales rank is used. |
 
-`PUBLISH_HOUR = 8` is defined in settings and is not read by `main.py`.
-
 ---
 
 ## Social pipeline
