@@ -11,11 +11,13 @@ from fastapi import FastAPI, Query, Request
 from fastapi.templating import Jinja2Templates
 
 from config.settings import APP_TIMEZONE
+from dashboard_auth.basic_auth import require_login
 from database.connections import get_task_connection
 from zoneinfo import ZoneInfo
 
 
 app = FastAPI(title="SmartCartLab Task Dashboard")
+require_login(app)
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR))

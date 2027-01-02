@@ -58,6 +58,8 @@ FACEBOOK_PAGE_ID       = os.getenv("FACEBOOK_PAGE_ID")
 FACEBOOK_ACCESS_TOKEN  = os.getenv("FACEBOOK_ACCESS_TOKEN")
 
 # --- Dashboard params ---
+DASHBOARD_USER         = os.getenv("DASHBOARD_USER", "admin")
+DASHBOARD_PASSWORD     = os.getenv("DASHBOARD_PASSWORD")
 APP_TIMEZONE = "Europe/Rome"
 
 # --- Local image generator ---

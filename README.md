@@ -89,6 +89,8 @@ python -m tasks_dashboard.dashboard_task
 ```
 
 The social dashboard listens on port 8000. The task dashboard listens on port 8001.
+Both ask for the `DASHBOARD_USER` and `DASHBOARD_PASSWORD` set in `.env`, and deny
+access when no password is set. Keep them on your local network: they use plain HTTP.
 
 ## Follow the project
 

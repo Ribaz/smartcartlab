@@ -82,6 +82,7 @@ smartcartlab/
 ├── social/                         # ingest, topics, copy, images, schedule, publish
 ├── jobs/                           # one-shot entry points
 ├── tasks/                          # queued task handlers
+├── dashboard_auth/                 # login shared by both dashboards
 ├── social_dashboard/               # review UI, port 8000
 ├── tasks_dashboard/                # queue, cron, logs UI, port 8001
 ├── CONTEXT.md
@@ -216,6 +217,11 @@ manual post creation, reschedule, and publish-now. Host `0.0.0.0`, port 8000.
 `python -m tasks_dashboard.dashboard_task` — queue counts, task list, crontab,
 and log tails. Host `0.0.0.0`, port 8001.
 
+Both require an HTTP Basic login (`dashboard_auth/basic_auth.py`) on every route.
+Without `DASHBOARD_PASSWORD` they answer 503. `POST` requests coming from another
+site are refused. The login travels over plain HTTP: keep the ports on the local
+network.
+
 ---
 
 ## Credentials
@@ -234,6 +240,7 @@ Set in `.env`. `settings.py` only fills a variable when it is not already set.
 | `MASTODON_API_BASE_URL`, `MASTODON_ACCESS_TOKEN` | Mastodon |
 | `FACEBOOK_PAGE_ID`, `FACEBOOK_ACCESS_TOKEN` | Facebook Page |
 | `LOCAL_IMAGE_GENERATOR_PATH` | image CLI. Optional; defaults to the sibling `../image-generator/generate` |
+| `DASHBOARD_USER`, `DASHBOARD_PASSWORD` | login for both dashboards. User defaults to `admin` |
 | `DB_PATH`, `SOCIAL_DB_PATH`, `TASK_DB_PATH` | optional database paths |
 
 ---
