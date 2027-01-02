@@ -166,10 +166,13 @@ marks it `FAILED`, and the enqueue jobs queue the missing work again.
 test disclaimer. Fake product titles are Italian. The no-deal message is Italian.
 
 `KeepaFetcher` scans Amazon.it root categories (electronics, computers, home, toys,
-sports). For each one it takes up to 150 of the biggest Amazon price drops of the
-last 24 hours, then loads the product details. It follows the official Keepa
-structs but has not run against the live API yet. It raises when Keepa returns
-nothing for any category, so an outage is not published as a day without deals.
+sports). For each one it reads up to 1,050 Amazon price drops of the last 24 hours,
+ranks them by distance from the 90-day average, and loads the details of the best
+50. A run costs up to 676 tokens, within the smallest Keepa API plan (20 tokens a
+minute, 1,200 stored). It follows the official documentation
+(https://keepa.com/api-docs/) but has not run against the live API yet. It raises
+when errors leave it with no products, so an outage is not published as a day
+without deals.
 
 ### Product format
 

@@ -3,12 +3,13 @@
 #
 # Flow:
 # 1. Look up the ids of the target root categories
-# 2. Fetch the biggest price drops of the last day for each category (one page)
-# 3. Query the full product details: averages, price history, reviews, sales rank
-# 4. Normalize into the standard product dict (see CONTEXT.md, "Product format")
+# 2. Fetch the price drops of the last day for each category
+# 3. Keep the deals furthest below their 90-day average
+# 4. Query the full details of those: averages, price history, reviews, sales rank
+# 5. Normalize into the standard product dict (see CONTEXT.md, "Product format")
 #
-# Written against the official Keepa structs, not yet run against the live API:
-# https://github.com/keepacom/api_backend
+# Written against the official documentation, not yet run against the live API:
+# https://keepa.com/api-docs/
 
 import logging
 import math
@@ -30,9 +31,16 @@ TARGET_CATEGORIES = [
     "Sport e attività all'aperto",
 ]
 
-# Each product costs at least one Keepa token, so this drives the cost of a run.
-# Keepa returns at most 150 deals per request.
-DEALS_PER_CATEGORY = 150
+# Token budget. The smallest API plan gives 20 tokens a minute and stores at most
+# 1,200. A page of deals costs 5 tokens, the details of a product up to 2, so a
+# full run over 5 categories costs up to 676 tokens: 1 + 5 * (7 * 5 + 50 * 2).
+DEALS_PER_PAGE = 150  # fixed by Keepa
+DEAL_PAGES_PER_CATEGORY = 7
+DETAILS_PER_CATEGORY = 50
+
+# Positions inside a Keepa deal
+AMAZON_PRICE = 0
+LAST_90_DAYS = 3
 
 DOMAIN = "IT"
 DOMAIN_ID = 8  # Amazon.it
@@ -65,8 +73,8 @@ class KeepaFetcher:
         Fetch deals from Keepa for all target categories on Amazon.it.
         Returns a list of normalized product dicts ready for the scorer.
 
-        Raises if every category fails: an outage must not look like a day
-        without deals.
+        Raises if there are no products because of errors: an outage must not
+        look like a day without deals.
         """
         category_ids = self._find_category_ids()
         products: Dict[str, Dict] = {}
@@ -74,9 +82,9 @@ class KeepaFetcher:
 
         for name, category_id in category_ids.items():
             try:
-                asins = self._fetch_deal_asins(category_id)
-                new_asins = [asin for asin in asins if asin not in products]
-                fetched = self._fetch_products(new_asins)
+                deals = self._fetch_deals(category_id)
+                asins = self._select_best(deals, exclude=products)
+                fetched = self._fetch_products(asins)
             except Exception:
                 logger.exception("Unable to fetch category %s.", name)
                 failures += 1
@@ -84,11 +92,11 @@ class KeepaFetcher:
 
             products.update((product["asin"], product) for product in fetched)
             logger.info(
-                "Category %s: %s deals, %s products.", name, len(asins), len(fetched)
+                "Category %s: %s deals, %s products.", name, len(deals), len(fetched)
             )
 
-        if failures == len(category_ids):
-            raise RuntimeError("Keepa returned no data for any category.")
+        if failures and not products:
+            raise RuntimeError(f"No products: {failures} categories failed on Keepa.")
 
         logger.info("Fetched %s products from Keepa.", len(products))
         return list(products.values())
@@ -118,27 +126,54 @@ class KeepaFetcher:
             raise RuntimeError("None of the target categories exist on Keepa.")
         return found
 
-    def _fetch_deal_asins(self, category_id: int) -> List[str]:
-        """Return the ASINs of the biggest Amazon price drops of the last day."""
-        response = self.api.deals(
-            {
-                "page": 0,
-                "domainId": DOMAIN_ID,
-                "includeCategories": [category_id],
-                "priceTypes": [0],      # 0 = Amazon price
-                "dateRange": 0,         # 0 = last 24 hours
-                "sortType": 4,          # 4 = percentage drop, highest first
-                "isFilterEnabled": True,
-                "hasReviews": True,
-                "minRating": round(MIN_REVIEW_SCORE * 10),  # Keepa: 45 = 4.5 stars
-                "singleVariation": True,
-                "filterErotic": True,
-            },
-            domain=DOMAIN,
-        )
-        deals = response.get("dr") or []
-        asins = [deal["asin"] for deal in deals if deal.get("asin")]
-        return asins[:DEALS_PER_CATEGORY]
+    def _fetch_deals(self, category_id: int) -> List[Dict]:
+        """Return the Amazon price drops of the last day, biggest first."""
+        query = {
+            "domainId": DOMAIN_ID,
+            "includeCategories": [category_id],
+            "priceTypes": [AMAZON_PRICE],
+            "dateRange": 0,         # 0 = last 24 hours
+            "sortType": 4,          # 4 = percentage drop, highest first
+            "isFilterEnabled": True,
+            "hasReviews": True,
+            "minRating": round(MIN_REVIEW_SCORE * 10),  # Keepa: 45 = 4.5 stars
+            "singleVariation": True,
+            "filterErotic": True,
+        }
+
+        deals: List[Dict] = []
+        for page in range(DEAL_PAGES_PER_CATEGORY):
+            response = self.api.deals({"page": page, **query}, domain=DOMAIN)
+            page_deals = response.get("dr") or []
+            deals.extend(page_deals)
+            if len(page_deals) < DEALS_PER_PAGE:
+                break
+        return deals
+
+    def _select_best(self, deals: List[Dict], exclude: Dict[str, Dict]) -> List[str]:
+        """
+        Return the ASINs furthest below their 90-day average, best first.
+
+        A deal already carries its current price and averages, so the details,
+        which cost tokens, are requested only for the best ones. Raises when no
+        deal can be ranked: it means the response is not in the expected format.
+        """
+        discounts: Dict[str, float] = {}
+        for deal in deals:
+            discount = _discount_90d(deal)
+            if discount is not None:
+                discounts[deal["asin"]] = discount
+
+        if deals and not discounts:
+            raise ValueError("No deal has a current price and a 90-day average.")
+
+        candidates = [
+            asin
+            for asin, discount in discounts.items()
+            if discount > 0 and asin not in exclude
+        ]
+        candidates.sort(key=discounts.__getitem__, reverse=True)
+        return candidates[:DETAILS_PER_CATEGORY]
 
     def _fetch_products(self, asins: List[str]) -> List[Dict]:
         """Query the product details and normalize the products on sale."""
@@ -209,6 +244,19 @@ class KeepaFetcher:
             "product_link":  f"https://www.amazon.it/dp/{asin}",
             "final_score":   None,  # filled by scorer
         }
+
+
+def _discount_90d(deal: Dict[str, Any]) -> float | None:
+    """Return how far a deal is below its 90-day average, from 0 to 1."""
+    try:
+        current = deal["current"][AMAZON_PRICE]
+        average = deal["avg"][LAST_90_DAYS][AMAZON_PRICE]
+    except (KeyError, IndexError, TypeError):
+        return None
+
+    if current <= 0 or average <= 0:  # Keepa uses -1 for missing prices
+        return None
+    return (average - current) / average
 
 
 def _normalize_name(name: str | None) -> str:
