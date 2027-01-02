@@ -4,15 +4,28 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+import logging
+import sqlite3
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from database.connections import get_task_connection
 
+logger = logging.getLogger(__name__)
+
+# The slowest tasks (images) take about 9 minutes. A task still RUNNING after
+# this long belongs to a worker that died.
+STALE_TASK_MINUTES = 30
+
+
+def _format_utc(value: datetime) -> str:
+    """Format a UTC datetime in database format."""
+    return value.strftime("%Y-%m-%d %H:%M:%S")
+
 
 def _utc_now() -> str:
     """Return the current UTC timestamp in database format."""
-    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
+    return _format_utc(datetime.now(UTC))
 
 
 def enqueue_task(
@@ -48,16 +61,62 @@ def enqueue_task(
     return task_id
 
 
+def _fail_stale_tasks(connection: sqlite3.Connection) -> None:
+    """
+    Mark RUNNING tasks left behind by a dead worker as FAILED.
+
+    The enqueue jobs queue the missing work again on their next run.
+    """
+    now = datetime.now(UTC)
+    cutoff = _format_utc(now - timedelta(minutes=STALE_TASK_MINUTES))
+
+    stale_tasks = connection.execute(
+        """
+        SELECT id, task_type, started_at
+        FROM task_queue
+        WHERE status = 'RUNNING'
+          AND (started_at IS NULL OR started_at < ?)
+        """,
+        (cutoff,),
+    ).fetchall()
+
+    for task in stale_tasks:
+        connection.execute(
+            """
+            UPDATE task_queue
+            SET
+                status = 'FAILED',
+                last_error = ?,
+                completed_at = ?
+            WHERE id = ?
+            """,
+            (
+                f"Worker stopped: still RUNNING after {STALE_TASK_MINUTES} minutes.",
+                _format_utc(now),
+                task["id"],
+            ),
+        )
+
+        logger.warning(
+            "Task #%s of type '%s' was stuck since %s UTC: marked as FAILED.",
+            task["id"],
+            task["task_type"],
+            task["started_at"],
+        )
+
+
 def claim_next_task() -> dict[str, Any] | None:
     """
     Atomically claim the next pending task.
 
-    Only one task may be RUNNING at a time.
+    Only one task may be RUNNING at a time. Stale RUNNING tasks are failed
+    first, so a dead worker cannot block the queue.
     """
     connection = get_task_connection()
 
     try:
         connection.execute("BEGIN IMMEDIATE")
+        _fail_stale_tasks(connection)
 
         running_task = connection.execute(
             """
@@ -69,7 +128,7 @@ def claim_next_task() -> dict[str, Any] | None:
         ).fetchone()
 
         if running_task:
-            connection.rollback()
+            connection.commit()
             return None
 
         task = connection.execute(
@@ -83,7 +142,7 @@ def claim_next_task() -> dict[str, Any] | None:
         ).fetchone()
 
         if task is None:
-            connection.rollback()
+            connection.commit()
             return None
 
         connection.execute(

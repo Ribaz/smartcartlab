@@ -145,6 +145,8 @@ One table for the deal run. Raw fields and `final_score` live together.
 | created_at / started_at / completed_at | UTC timestamps, `YYYY-MM-DD HH:MM:SS` |
 
 The worker claims at most one task, and only when none is `RUNNING`.
+A task still `RUNNING` after 30 minutes belongs to a dead worker: the next worker
+marks it `FAILED`, and the enqueue jobs queue the missing work again.
 
 ---
 
