@@ -52,13 +52,17 @@ class TelegramPublisher:
 
     def _generate_message(self, product: Dict) -> str | None:
         """Ask Ollama to generate the daily deal message."""
+        average = product.get("avg_price_90d")
+        comparison = (
+            f" invece di {average}€ (prezzo medio degli ultimi 90 giorni)"
+            if average
+            else ""
+        )
         prompt = (
             "Scrivi un messaggio Telegram accattivante per annunciare "
             "un'offerta del giorno. "
             f"Il prodotto è: {product.get('title')}. "
-            f"Costa {product.get('current_price')}€ invece di "
-            f"{product.get('avg_price_90d')}€ "
-            "(prezzo medio degli ultimi 90 giorni). "
+            f"Costa {product.get('current_price')}€{comparison}. "
             "Usa un tono entusiasta ma onesto. "
             "Aggiungi qualche emoji pertinente. "
             "Non aggiungere link. "
@@ -87,9 +91,11 @@ class TelegramPublisher:
     def _fallback_message(self, product: Dict) -> str:
         """Build a fallback message when Ollama is unavailable."""
         title = escape(str(product.get("title")), quote=False)
+        average = product.get("avg_price_90d")
+        average_line = f"\n📉 <b>Prezzo medio 90gg:</b> {average}€" if average else ""
         return (
             "🚀 <b>Smart Cart Lab: Offerta del Giorno!</b>\n\n"
             f"<b>Prodotto:</b> {title}\n"
-            f"💰 <b>Prezzo attuale:</b> {product.get('current_price')}€\n"
-            f"📉 <b>Prezzo medio 90gg:</b> {product.get('avg_price_90d')}€"
+            f"💰 <b>Prezzo attuale:</b> {product.get('current_price')}€"
+            f"{average_line}"
         )
