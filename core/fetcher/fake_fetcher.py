@@ -6,8 +6,11 @@
 # To use instead of KeepaFetcher, change one line in main.py:
 #   from core.fetcher.fake_fetcher import FakeFetcher as Fetcher
  
+import logging
 import random
 from typing import Dict, List
+
+logger = logging.getLogger(__name__)
 
 # --- Data pools for combinatorial generation ---
  
@@ -56,12 +59,15 @@ PRODUCT_TYPES = [
     "Zaino Laptop 15 pollici", "Sedia Ergonomica", "Monitor Arm",
 ]
  
+# Same names as KeepaFetcher.TARGET_CATEGORIES, so fake runs cover the real categories.
+# Copied rather than imported: importing keepa_fetcher would require the keepa package.
+# Repeated entries weight the random choice.
 CATEGORIES = [
-    "Informatica", "Informatica", "Informatica",       # peso maggiore
+    "Informatica", "Informatica", "Informatica",
     "Elettronica", "Elettronica", "Elettronica",
     "Casa e cucina", "Casa e cucina",
-    "Sport", "Salute", "Fai da te",
-    "Giochi e giocattoli", "Ufficio",
+    "Sport e attività all'aperto",
+    "Giochi e giocattoli",
 ]
  
 NUM_PRODUCTS = 10000
@@ -75,7 +81,7 @@ class FakeFetcher:
         Returns 10000 fictional products with realistic price and review data.
         """
         products = [self._generate_product() for _ in range(NUM_PRODUCTS)]
-        print(f"FakeFetcher: generated {len(products)} fake products.")
+        logger.info("Generated %s fake products.", len(products))
         return products
  
     def _generate_product(self) -> Dict:
