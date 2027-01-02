@@ -165,8 +165,32 @@ marks it `FAILED`, and the enqueue jobs queue the missing work again.
 `TelegramPublisher` asks Ollama for an Italian channel message and appends a
 test disclaimer. Fake product titles are Italian. The no-deal message is Italian.
 
-`KeepaFetcher` scans Amazon.it categories (electronics, computers, home, toys,
-sports), up to 150 deals per category, then loads product details.
+`KeepaFetcher` scans Amazon.it root categories (electronics, computers, home, toys,
+sports). For each one it takes up to 150 of the biggest Amazon price drops of the
+last 24 hours, then loads the product details. It follows the official Keepa
+structs but has not run against the live API yet. It raises when Keepa returns
+nothing for any category, so an outage is not published as a day without deals.
+
+### Product format
+
+Every fetcher returns a list of dicts with these keys. A value the source cannot
+provide is `None`, never `0`: the scorer works with the data it has.
+`KeepaFetcher` is the reference. `FakeFetcher` does not fill the keys marked * yet.
+
+| Key | Type | Description |
+|---|---|---|
+| asin, title | str | product id and name |
+| category | str | root category, e.g. `Elettronica` |
+| subcategory * | str | most specific category |
+| current_price | float | price now, in euros |
+| avg_price_90d, avg_price_1y | float | averages over 90 and 365 days |
+| price_history * | list | one year of `(UTC datetime, price)` changes, oldest first. Each price holds until the next one. `None` price: not for sale |
+| review_score | float | stars, 0 to 5 |
+| review_count | int | number of reviews |
+| sales_rank * | int | rank in the main category, lower sells more |
+| monthly_sold * | int | units bought in the past month, when Amazon shows it |
+| image_url, product_link | str | URLs |
+| final_score | float | `None` until the scorer fills it |
 
 ### Scoring — 5 pillars
 
