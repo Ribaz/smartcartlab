@@ -159,7 +159,7 @@ marks it `FAILED`, and the enqueue jobs queue the missing work again.
 2. `Fetcher.fetch()` — `FakeFetcher` unless the import is changed
 3. `PillarScorer.score()` on each product, in memory
 4. `save_products()`
-5. `pick_best()` — requires `review_score >= 3.8`, `review_count >= 50`, and `final_score > 0`. Otherwise no deal.
+5. `pick_best()` — requires `review_score >= 3.8`, `review_count >= 50`, and `final_score >= 0.6`. When the source provides price averages, products without them are left out. Otherwise no deal.
 6. `TelegramPublisher.publish()`. `WordPressPublisher` exists and is commented out of the publisher list. It is not called.
 
 `TelegramPublisher` asks Ollama for an Italian channel message and appends a
@@ -207,12 +207,19 @@ with `FAKE`. `FakeFetcher(seed=1)` generates the same products on every run.
 
 Weights in `core/scorer/pillar_scorer.py`. Thresholds in `config/settings.py`.
 
-| Pillar | Weight | Current behaviour |
+| Pillar | Weight | How it works |
 |---|---|---|
-| 1+2 price | 35% | Placeholder. `_score_price()` returns `0.0`. |
-| 3 reviews | 25% | Implemented. Below the minimum stars or review count scores `0.0`. |
-| 4 stability | 20% | Placeholder. Returns `0.5` until flash deals are detected. |
-| 5 popularity | 20% | Placeholder. Returns `0.5` until category or sales rank is used. |
+| 1+2 price | 40% | The smaller of the discounts against the 90-day and the 1-year average. Full score at 40% off. |
+| 4 trend breaker | 25% | Distance below the usual low: the price that was beaten only 10% of the time in the last year. Full score at 20% below. Needs 90 days of history. |
+| 3 reviews | 20% | From 3.8 to 5 stars. Below the minimum stars or review count scores `0.0`. |
+| 5 utility | 15% | Average of affordability (50 to 1,000 euros) and sales rank (100 to 100,000), both logarithmic. |
+
+A pillar without data returns `None`, and its weight goes to the others.
+
+`MIN_FINAL_SCORE` is 0.6. Reviews and utility together weigh 35%, so a popular
+product with no real discount cannot reach it. The value comes from simulated days
+with `FakeFetcher`: it keeps 96% of the real deals and never picks another scenario.
+Check it again on real Keepa data.
 
 ---
 
