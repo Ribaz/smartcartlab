@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from config.settings import APP_TIMEZONE
+from dashboard_auth.basic_auth import require_login
 from database.articles import get_blog_article_by_id
 from database.connections import get_social_connection
 from database.posts import (
@@ -33,6 +34,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="SmartCartLab Social Dashboard")
+require_login(app)
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR))
 
