@@ -26,7 +26,7 @@ _load_env_file(BASE_DIR / ".env")
 
 
 # --- Scorer thresholds ---
-MIN_REVIEW_SCORE = 4.0        # minimum average star rating
+MIN_REVIEW_SCORE = 3.8        # minimum average star rating
 MIN_REVIEW_COUNT = 50         # minimum number of reviews
 
 # --- Database ---
