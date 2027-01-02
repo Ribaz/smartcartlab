@@ -1,4 +1,4 @@
-# src/integrations/mastodon.py
+# integrations/mastodon.py
 # Mastodon API client for publishing posts and uploading media.
 
 import logging
@@ -35,11 +35,11 @@ def upload_media(file_path: str, description: Optional[str] = None) -> Optional[
             response.raise_for_status()
 
             media_id = response.json().get("id")
-            logger.info(f"Media uploaded to Mastodon successfully (ID: {media_id}).")
+            logger.info("Media uploaded to Mastodon successfully (ID: %s).", media_id)
             return media_id
 
     except Exception as e:
-        logger.error(f"Failed to upload media to Mastodon: {e}")
+        logger.error("Failed to upload media to Mastodon: %s", e)
         return None
 
 
@@ -74,9 +74,9 @@ def post_to_mastodon(status_text: str, media_ids: Optional[list] = None) -> Opti
         response = requests.post(url, headers=headers, json=payload, timeout=15)
         response.raise_for_status()
         data = response.json()
-        logger.info(f"Post successfully published on Mastodon: {data.get('url')}")
+        logger.info("Post successfully published on Mastodon: %s", data.get("url"))
         return data
 
     except Exception as e:
-        logger.error(f"Failed to post status to Mastodon: {e}")
+        logger.error("Failed to post status to Mastodon: %s", e)
         return None

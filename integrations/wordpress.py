@@ -1,4 +1,4 @@
-# src/integrations/wordpress.py
+# integrations/wordpress.py
 # WordPress content integration via native RSS feeds.
 
 import html
@@ -88,9 +88,9 @@ def get_latest_posts(limit: int = 5, lang: str = "it") -> List[Dict]:
                 "lang": lang
             })
 
-        logger.info(f"Successfully fetched {len(posts)} articles from RSS ({lang}).")
+        logger.info("Successfully fetched %s articles from RSS (%s).", len(posts), lang)
         return posts
 
     except Exception as e:
-        logger.error(f"Error fetching WordPress RSS feed ({feed_url}): {e}")
+        logger.error("Error fetching WordPress RSS feed (%s): %s", feed_url, e)
         return []

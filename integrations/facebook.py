@@ -1,4 +1,4 @@
-# src/integrations/facebook.py
+# integrations/facebook.py
 # Facebook API client for publishing posts and uploading media.
 
 import logging
