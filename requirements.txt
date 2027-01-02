@@ -6,3 +6,4 @@ requests   # HTTP calls: Telegram, Ollama, Mastodon, Facebook, WordPress REST
 fastapi    # Social and task dashboards
 uvicorn    # ASGI server for the dashboards
 jinja2     # Dashboard templates
+python-multipart  # Form data in the social dashboard

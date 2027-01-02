@@ -45,7 +45,8 @@ none if nothing is worth it.
 | Review UI | FastAPI + Jinja2. Social dashboard port 8000, task dashboard port 8001 |
 | Schedule display | `Europe/Rome` (`APP_TIMEZONE` in `config/settings.py`) |
 
-`requirements.txt` lists `keepa`, `requests`, `fastapi`, `uvicorn`, and `jinja2`.
+`requirements.txt` lists `keepa`, `requests`, `fastapi`, `uvicorn`, `jinja2`,
+and `python-multipart`.
 Telegram goes through the Bot API with `requests`.
 
 ---
