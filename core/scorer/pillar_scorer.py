@@ -45,8 +45,8 @@ class PillarScorer:
         """
         qualified = [
             p for p in products
-            if p.get("review_score", 0) >= MIN_REVIEW_SCORE
-            and p.get("review_count", 0) >= MIN_REVIEW_COUNT
+            if (p.get("review_score") or 0) >= MIN_REVIEW_SCORE
+            and (p.get("review_count") or 0) >= MIN_REVIEW_COUNT
             and p.get("final_score", 0) > 0
         ]
         if not qualified:
@@ -68,9 +68,9 @@ class PillarScorer:
         Pillar 3: review quality gate.
         Returns 0.0 if product does not meet minimum thresholds.
         """
-        if product.get("review_count", 0) < MIN_REVIEW_COUNT:
+        if (product.get("review_count") or 0) < MIN_REVIEW_COUNT:
             return 0.0
-        if product.get("review_score", 0) < MIN_REVIEW_SCORE:
+        if (product.get("review_score") or 0) < MIN_REVIEW_SCORE:
             return 0.0
         return (product["review_score"] - MIN_REVIEW_SCORE) / (5.0 - MIN_REVIEW_SCORE)
 
