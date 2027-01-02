@@ -227,7 +227,7 @@ Set in `.env`. `settings.py` only fills a variable when it is not already set.
 | `KEEPA_API_KEY` | Keepa fetcher |
 | `TELEGRAM_BOT_TOKEN` | channel posts and admin notices |
 | `TELEGRAM_CHANNEL_ID` | daily deal destination |
-| `TELEGRAM_ADMIN_CHAT_ID` | notice after a social post is published. Not in `.env.example`. |
+| `TELEGRAM_ADMIN_CHAT_ID` | notice after a social post is published |
 | `WORDPRESS_URL` | RSS base URL. Also used by the unused REST publisher. |
 | `WORDPRESS_USER`, `WORDPRESS_APP_PASSWORD` | `WordPressPublisher` only |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | local generation |
