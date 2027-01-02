@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+from html import escape
 from typing import Dict
 
 import requests
@@ -36,8 +37,11 @@ class TelegramPublisher:
                 "qualcosa di mediocre."
             )
         else:
-            message = self._generate_message(product)
-            if not message:
+            generated = self._generate_message(product)
+            if generated:
+                # Plain text from the model: escape it for parse_mode="HTML"
+                message = escape(generated, quote=False)
+            else:
                 message = self._fallback_message(product)
 
         return send_telegram_message(
@@ -82,9 +86,10 @@ class TelegramPublisher:
 
     def _fallback_message(self, product: Dict) -> str:
         """Build a fallback message when Ollama is unavailable."""
+        title = escape(str(product.get("title")), quote=False)
         return (
             "🚀 <b>Smart Cart Lab: Offerta del Giorno!</b>\n\n"
-            f"<b>Prodotto:</b> {product.get('title')}\n"
+            f"<b>Prodotto:</b> {title}\n"
             f"💰 <b>Prezzo attuale:</b> {product.get('current_price')}€\n"
             f"📉 <b>Prezzo medio 90gg:</b> {product.get('avg_price_90d')}€"
         )
