@@ -577,13 +577,6 @@ def reschedule_post(post_id: int, scheduled_at: str = Form(...)):
     return RedirectResponse(url="/?tab=calendar", status_code=303)
 
 
-@app.post("/posts/schedule-approved")
-def schedule_approved_posts():
-    for platform_name in ("mastodon", "facebook"):
-        process_scheduling(platform=platform_name)
-    return RedirectResponse(url="/?tab=calendar", status_code=303)
-
-
 @app.post("/posts/{post_id}/publish-now")
 def publish_post_now(post_id: int):
     post = get_social_post_by_id(post_id)
